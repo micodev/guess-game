@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>خمّن صورتي</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f5e63;--ink:#14282a;--card:#fff;--sun:#ffc83d;--no:#e4573d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font-family:"Baloo Bhaijaan 2",system-ui,sans-serif;font-size:17px}
+main{max-width:460px;margin:auto;padding:16px;display:grid;gap:12px}
+h1{margin:8px 0;font-size:2rem}
+[hidden]{display:none!important}
+input,button{font:inherit;border:0;border-radius:10px;padding:10px 14px;min-width:0}
+button{background:var(--sun);color:var(--ink);font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #fff}
+.row{display:flex;gap:8px}.row>input{flex:1}
+#mine{background:var(--card);color:var(--ink);border:8px solid var(--sun);border-radius:22px;text-align:center;padding:12px;transform:rotate(-2deg);width:210px;justify-self:center}
+.pic img{width:100%;height:130px;object-fit:cover;border-radius:6px}
+#log{background:#0003;border-radius:12px;padding:10px;height:150px;overflow:auto}
+#no{background:var(--no);color:#fff}
+.negative{background:var(--no);color:#fff}
+
+/* portrait: عمود بنسبة الموبايل يملأ ارتفاع الشاشة */
+html,body{height:100%}
+body{overflow:hidden}
+main{width:100%;max-width:max(320px,min(460px,56.25dvh));height:100dvh;margin:0 auto;display:flex;flex-direction:column;gap:8px;overflow-y:auto;
+ padding:calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom))}
+h1{margin:0;font-size:1.5rem;text-align:center}
+#game{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+#game>*{flex-shrink:0}
+#status{text-align:center;font-weight:700;line-height:1.2}
+#score{text-align:center;font-size:.9rem;opacity:.9}
+#log{flex:0 1 auto;height:auto;min-height:0;max-height:min(18dvh,104px);padding:8px 10px;font-size:.9rem;line-height:1.25}
+#mine{align-self:center;width:min(60%,220px);padding:6px}
+.pic{font-size:clamp(3rem,9dvh,5rem)}.pic img{height:clamp(80px,15dvh,160px)}
+button,input{min-height:46px}
+.secondary{min-height:36px;padding:4px 10px;background:#fff;color:var(--ink)}
+.credit{font-size:.78rem;text-align:center;opacity:.8}.credit a{color:inherit}
+.love-control{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:4px}
+.love-button{min-height:34px;padding:3px 12px}
+.love-overlay{display:none;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;color:#fff}
+.love-overlay[open]{display:block}
+.love-overlay::backdrop{background:transparent}
+.love-stage{position:relative;display:grid;width:100%;height:100%;place-items:center;overflow:hidden;isolation:isolate}
+.love-scrim{position:absolute;inset:0;z-index:0;background:rgba(4,20,21,.9);backdrop-filter:blur(3px)}
+.love-rings{position:absolute;inset:0;z-index:1;display:grid;place-items:center;pointer-events:none}
+.love-ring{position:absolute;width:min(70vmin,560px);aspect-ratio:1;border:1px solid #ffc83d88;border-radius:50%;opacity:0}
+.love-ring:nth-child(2){width:min(48vmin,380px);border-color:#ffffff66}
+.love-phrase{position:relative;z-index:2;margin:0;padding:24px;color:var(--sun);font-size:clamp(3.25rem,14vw,9rem);line-height:1.1;text-align:center;text-shadow:0 0 16px #ffc83d66;transform-origin:center;pointer-events:none}
+.love-close{position:absolute;top:calc(14px + env(safe-area-inset-top));inset-inline-end:calc(14px + env(safe-area-inset-right));z-index:3;min-height:40px;padding:6px 12px;background:#fff;color:var(--ink)}
+.love-sparkle{position:absolute;left:50%;top:50%;z-index:3;width:8px;height:8px;border-radius:50%;box-shadow:0 0 14px currentColor;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>خمّن صورتي</h1>
+  <section id="join" class="row" style="flex-direction:column">
+    <input id="name" placeholder="اسمك" maxlength="16">
+    <input id="room" placeholder="رمز الغرفة (اتركه فارغ لغرفة جديدة)" maxlength="4">
+    <button id="go">ادخل</button>
+  </section>
+  <div id="status" role="status"></div>
+  <button id="share" hidden>انسخ رابط الدعوة</button>
+  <section id="game" hidden>
+    <div id="score"></div>
+    <div id="mine"></div>
+    <div id="roundSetup" class="row" hidden>
+      <button id="skip" class="secondary" type="button">بدّل الصورة</button>
+      <button id="start" type="button">أنا جاهز</button>
+    </div>
+    <div id="log"></div>
+    <form id="askForm" class="row"><input id="q" placeholder="اسأل سؤال جوابه نعم أو لا" maxlength="120"><button>اسأل</button></form>
+    <form id="guessForm" class="row"><input id="guessText" placeholder="اكتب تخمينك للصورة" maxlength="120"><button>خمّن</button></form>
+    <div id="answer" class="row"><button id="yes">نعم</button><button id="no">لا</button></div>
+    <div id="guessResponse" class="row">
+      <button id="guessCorrect">صحيح، هذه صورتي</button>
+      <button id="guessIncorrect" class="negative">لا، غير صحيح</button>
+    </div>
+    <button id="again">جولة جديدة</button>
+  </section>
+  <footer class="credit">
+      الصور من <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a>،
+      <a href="./cards/ATTRIBUTION.txt">المصورون والتراخيص</a>.
+      <div class="love-control">
+        <button id="loveButton" class="love-button" type="button">رسالة</button>
+      </div>
+    </footer>
+</main>
+<dialog id="loveOverlay" class="love-overlay" aria-labelledby="lovePhrase">
+  <div class="love-stage">
+    <div id="loveScrim" class="love-scrim"></div>
+    <div class="love-rings" aria-hidden="true"><span class="love-ring"></span><span class="love-ring"></span></div>
+    <h2 id="lovePhrase" class="love-phrase">احب دعاء</h2>
+    <button id="loveClose" class="love-close" type="button">إغلاق</button>
+  </div>
+</dialog>
+<script type="module">
+import { CARDS } from "./cards.js";
+const $ = id => document.getElementById(id);
+let ws, room, token = sessionStorage.token ||= [...crypto.getRandomValues(new Uint8Array(16))]
+  .map(n => n.toString(16).padStart(2, "0")).join("");
+
+$("room").value = new URLSearchParams(location.search).get("room") || "";
+$("name").value = localStorage.name || "";
+
+function pic(i) {
+  const box = document.createElement("div"), v = CARDS[i][1];
+  box.className = "pic";
+  if (/\.(png|jpe?g|webp|gif|svg)|^https?:/i.test(v)) {
+    const img = new Image(); img.src = v; img.alt = CARDS[i][0]; box.append(img);
+  } else box.textContent = v;
+  return box;
+}
+const send = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+$("go").onclick = () => {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  room = $("room").value.trim().toUpperCase() ||
+    [...crypto.getRandomValues(new Uint8Array(4))].map(n => abc[n % abc.length]).join("");
+  if (!/^[A-Z0-9]{4}$/.test(room)) return $("status").textContent = "الرمز لازم ٤ حروف أو أرقام إنكليزية";
+  localStorage.name = $("name").value;
+  history.replaceState(null, "", "?room=" + room);
+  $("join").hidden = true;
+  connect();
+};
+
+function connect() {
+  const p = new URLSearchParams({ token, name: $("name").value });
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/${room}?${p}`);
+  ws.onmessage = e => render(JSON.parse(e.data));
+  ws.onclose = e => {
+    if (e.code === 4000) { $("join").hidden = false; return; }
+    $("status").textContent = "انقطع الاتصال، دا نحاول من جديد…";
+    setTimeout(connect, 1500);
+  };
+}
+
+function render(s) {
+  if (s.error) return $("status").textContent = s.error;
+  $("share").hidden = s.ready;
+  $("game").hidden = !s.ready;
+  if (!s.ready) return $("status").textContent = `رمز الغرفة ${room}، ننتظر المقابل`;
+  const myTurn = s.turn === s.you, over = s.winner !== null, other = s.names[1 - s.you];
+  $("status").textContent = over ? (s.winner === s.you ? "فزت!" : `${other} فاز`)
+    : !s.started ? (s.readyPlayers[s.you] ? "بانتظار اللاعب الآخر"
+      : s.readyPlayers[1 - s.you] ? "خصمك جاهز" : "اختر صورتك ثم ابدأ")
+    : s.pending?.type === "ask" ? (s.pending.player === s.you ? "بانتظار الإجابة" : "أجب عن السؤال")
+    : s.pending?.type === "guess" ? (s.pending.player === s.you ? "بانتظار الحكم" : "احكم على التخمين")
+    : myTurn ? "دورك" : `دور ${other}`;
+  $("score").textContent = `أنت ${s.scores[s.you]} — ${s.scores[1 - s.you]} خصمك`;
+  $("score").setAttribute("aria-label", `${s.names[s.you]} ${s.scores[s.you]} مقابل ${s.scores[1 - s.you]} ${other}`);
+  $("mine").replaceChildren(pic(s.card), CARDS[s.card][0]);
+  if (over) $("mine").append(document.createElement("br"), `صورة ${other} كانت: ${CARDS[s.reveal][0]}`);
+  const history = s.log.filter(t => t !== "بدأت الجولة" && !t.endsWith(" جاهز") && !t.endsWith(" بدّل الصورة"));
+  $("log").hidden = history.length === 0;
+  $("log").replaceChildren(...history.map(t => Object.assign(document.createElement("div"), { textContent: t })));
+  $("log").scrollTop = 1e6;
+  $("roundSetup").hidden = s.started || over;
+  $("skip").hidden = s.readyPlayers[s.you];
+  $("start").hidden = s.readyPlayers[s.you];
+  $("start").textContent = s.readyPlayers[1 - s.you] ? "ابدأ الجولة" : "أنا جاهز";
+  const free = s.started && !over && myTurn && s.pending === null;
+  $("askForm").hidden = $("guessForm").hidden = !free;
+  $("answer").hidden = over || !s.started || s.pending?.type !== "ask" || s.pending.player === s.you;
+  $("guessResponse").hidden = over || !s.started || s.pending?.type !== "guess" || s.pending.player === s.you;
+  $("again").hidden = !over;
+}
+
+$("askForm").onsubmit = e => { e.preventDefault(); send({ type: "ask", text: $("q").value }); $("q").value = ""; };
+$("guessForm").onsubmit = e => { e.preventDefault(); send({ type: "guess", text: $("guessText").value }); $("guessText").value = ""; };
+$("yes").onclick = () => send({ type: "answer", yes: true });
+$("no").onclick = () => send({ type: "answer", yes: false });
+$("guessCorrect").onclick = () => send({ type: "resolveGuess", correct: true });
+$("guessIncorrect").onclick = () => send({ type: "resolveGuess", correct: false });
+$("skip").onclick = () => send({ type: "skip" });
+$("start").onclick = () => send({ type: "start" });
+$("again").onclick = () => send({ type: "again" });
+$("share").onclick = () => navigator.clipboard.writeText(location.href).then(() => $("share").textContent = "انتسخ الرابط");
+$("loveButton").onclick = () => {
+  const overlay = $("loveOverlay");
+  const stage = overlay.querySelector(".love-stage");
+  const scrim = $("loveScrim"), phrase = $("lovePhrase");
+  const rings = [...overlay.querySelectorAll(".love-ring")];
+  if (!overlay.open) overlay.showModal();
+  stage.querySelectorAll(".love-sparkle").forEach(sparkle => sparkle.remove());
+  [scrim, phrase, ...rings].forEach(element => element.getAnimations().forEach(animation => animation.cancel()));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: "ease-out", fill: "both" });
+  phrase.animate([
+    { opacity: 0, transform: "translateY(42px) scale(.4) rotate(-18deg)", filter: "blur(8px)" },
+    { opacity: 1, transform: "translateY(-10px) scale(1.14) rotate(5deg)", filter: "blur(0)", offset: .72 },
+    { opacity: 1, transform: "translateY(0) scale(1) rotate(0deg)", filter: "blur(0)" }
+  ], { duration: 1000, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
+  phrase.animate([
+    { textShadow: "0 0 10px #ffc83d55" },
+    { textShadow: "0 0 38px #ffc83dcc" },
+    { textShadow: "0 0 16px #ffc83d88" }
+  ], { duration: 1200, delay: 800, iterations: 2, easing: "ease-in-out" });
+  rings.forEach((ring, index) => ring.animate([
+    { opacity: 0, transform: "scale(.25)" },
+    { opacity: .65, transform: "scale(.72)", offset: .38 },
+    { opacity: 0, transform: "scale(1.4)" }
+  ], { duration: 1450, delay: index * 230, easing: "ease-out" }));
+
+  const radius = Math.min(innerWidth, innerHeight);
+  Array.from({ length: 18 }, (_, index) => {
+    const angle = (Math.PI * 2 * index) / 18;
+    const distance = radius * (.2 + (index % 3) * .09);
+    const x = Math.round(Math.cos(angle) * distance), y = Math.round(Math.sin(angle) * distance);
+    const sparkle = document.createElement("span");
+    sparkle.className = "love-sparkle";
+    sparkle.setAttribute("aria-hidden", "true");
+    sparkle.style.backgroundColor = index % 2 ? "var(--sun)" : "#fff";
+    sparkle.style.color = index % 2 ? "var(--sun)" : "#fff";
+    stage.append(sparkle);
+    const animation = sparkle.animate([
+      { opacity: 0, transform: "translate(-50%,-50%) scale(.1) rotate(0deg)" },
+      { opacity: 1, transform: `translate(calc(-50% + ${x/2}px),calc(-50% + ${y/2}px)) scale(1.2) rotate(90deg)`, offset: .45 },
+      { opacity: 0, transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(.15) rotate(180deg)` }
+    ], { duration: 1100, delay: index * 18, easing: "ease-out" });
+    animation.onfinish = () => sparkle.remove();
+  });
+};
+$("loveClose").onclick = () => $("loveOverlay").close();
+$("loveScrim").onclick = () => $("loveOverlay").close();
+$("loveOverlay").addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    $("loveOverlay").close();
+  }
+});
+$("loveOverlay").addEventListener("close", () => {
+  const overlay = $("loveOverlay");
+  overlay.querySelectorAll(".love-sparkle").forEach(sparkle => sparkle.remove());
+  overlay.querySelectorAll(".love-scrim, .love-phrase, .love-ring")
+    .forEach(element => element.getAnimations().forEach(animation => animation.cancel()));
+});
+</script>
+</body>
+</html>
